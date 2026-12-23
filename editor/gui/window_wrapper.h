@@ -51,6 +51,7 @@ class WindowWrapper : public MarginContainer {
 	Ref<Shortcut> enable_shortcut;
 
 	bool override_close_request = false;
+	bool screen_scale_enabled = false;
 
 	Rect2 _get_default_window_rect() const;
 	Node *_get_wrapped_control_parent() const;
@@ -59,6 +60,7 @@ class WindowWrapper : public MarginContainer {
 	void _set_window_rect(const Rect2 p_rect);
 	void _window_size_changed();
 	void _window_close_request();
+	void _update_screen_scale();
 
 protected:
 	static void _bind_methods();
@@ -92,6 +94,7 @@ public:
 	void grab_window_focus();
 
 	void set_override_close_request(bool p_enabled);
+	void set_screen_scale_enabled(bool p_enabled);
 
 	WindowWrapper();
 	~WindowWrapper();

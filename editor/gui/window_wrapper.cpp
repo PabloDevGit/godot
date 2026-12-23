@@ -86,6 +86,9 @@ void WindowWrapper::_set_window_enabled_with_rect(bool p_visible, const Rect2 p_
 	}
 
 	window->set_visible(p_visible);
+	if (p_visible) {
+		_update_screen_scale();
+	}
 	if (!p_visible && !override_close_request) {
 		emit_signal("window_close_requested");
 	}
@@ -115,6 +118,23 @@ void WindowWrapper::_window_close_request() {
 	}
 }
 
+void WindowWrapper::_update_screen_scale() {
+	if (!screen_scale_enabled || !get_window_enabled()) {
+		return;
+	}
+
+	float scale = EDITOR_GET("interface/multi_window/floating_dock_scale");
+#ifdef WINDOWS_ENABLED
+	// Tema del editor usa escala del monitor con más escala. Reduce contenido en monitores con menos escala.
+	scale *= DisplayServer::get_singleton()->screen_get_scale(window->get_current_screen()) / DisplayServer::get_singleton()->screen_get_max_scale();
+#endif
+
+	if (!Math::is_equal_approx((float)window->get_content_scale_factor(), scale)) {
+		window->set_content_scale_factor(scale);
+		window->child_controls_changed(); // Tamaño mínimo depende de escala.
+	}
+}
+
 void WindowWrapper::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("window_visibility_changed", PropertyInfo(Variant::BOOL, "visible")));
 	ADD_SIGNAL(MethodInfo("window_close_requested"));
@@ -133,6 +153,11 @@ void WindowWrapper::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_READY: {
 			set_process_shortcut_input(true);
+		} break;
+		case EditorSettings::NOTIFICATION_EDITOR_SETTINGS_CHANGED: {
+			if (EditorSettings::get_singleton()->check_changed_settings_in_group("interface/multi_window")) {
+				_update_screen_scale();
+			}
 		} break;
 		case NOTIFICATION_THEME_CHANGED: {
 			window_background->add_theme_style_override(SceneStringName(panel), get_theme_stylebox("PanelForeground", EditorStringName(EditorStyles)));
@@ -332,6 +357,11 @@ void WindowWrapper::set_override_close_request(bool p_enabled) {
 	override_close_request = p_enabled;
 }
 
+void WindowWrapper::set_screen_scale_enabled(bool p_enabled) {
+	screen_scale_enabled = p_enabled;
+	_update_screen_scale();
+}
+
 WindowWrapper::WindowWrapper() {
 	if (!EditorNode::get_singleton()->is_multi_window_enabled()) {
 		return;
@@ -344,6 +374,7 @@ WindowWrapper::WindowWrapper() {
 	window->hide();
 
 	window->connect("close_requested", callable_mp(this, &WindowWrapper::_window_close_request));
+	window->connect("dpi_changed", callable_mp(this, &WindowWrapper::_update_screen_scale));
 	window->connect("size_changed", callable_mp(this, &WindowWrapper::_window_size_changed));
 	window->connect("files_dropped", callable_mp(EditorNode::get_singleton(), &EditorNode::_dropped_files));
 

@@ -6829,6 +6829,12 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			}
 		} break;
 
+		case WM_DPICHANGED: {
+			// Ventana pasa a monitor con otra escala. Conserva tamaño en píxeles: ignora rectángulo sugerido por Windows.
+			_send_window_event(windows[window_id], DisplayServerEnums::WINDOW_EVENT_DPI_CHANGE);
+			return 0;
+		} break;
+
 		case WM_DISPLAYCHANGE: {
 			// Update HDR capabilities and reference luminance when display changes.
 			_legacy_update_hdr_output_for_tracked_windows(true);
@@ -8188,7 +8194,12 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 	}
 
 	if (OS::get_singleton()->is_hidpi_allowed()) {
+#ifdef TOOLS_ENABLED
+		// Editor dibuja a píxel real en cada monitor. Con "SYSTEM", Windows estira o encoge imagen en monitores con otra escala.
+		SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
+#else
 		SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE);
+#endif
 	}
 
 	HMODULE comctl32 = LoadLibraryW(L"comctl32.dll");
