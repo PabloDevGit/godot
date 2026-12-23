@@ -265,7 +265,7 @@ void RendererCanvasCull::_attach_canvas_item_for_draw(RendererCanvasCull::Item *
 		}
 
 		if (ci->commands != nullptr || ci->copy_back_buffer) {
-			ci->final_transform = !ci->use_identity_transform ? p_transform : _current_camera_transform;
+			ci->final_transform = _snap_item_transform(!ci->use_identity_transform ? p_transform : _current_camera_transform);
 			ci->final_modulate = p_modulate * ci->self_modulate;
 			ci->global_rect_cache = p_global_rect;
 			ci->global_rect_cache.position -= p_clip_rect.position;
@@ -297,7 +297,7 @@ void RendererCanvasCull::_attach_canvas_item_for_draw(RendererCanvasCull::Item *
 		}
 	} else if (ci->repeat_source) {
 		// If repeat source does not draw itself it still needs transform updated as its child items' repeat offsets are relative to it.
-		ci->final_transform = p_transform;
+		ci->final_transform = _snap_item_transform(p_transform);
 	}
 }
 
@@ -495,6 +495,11 @@ void RendererCanvasCull::_cull_canvas_item(Item *p_canvas_item, const Transform2
 void RendererCanvasCull::render_canvas(RID p_render_target, Canvas *p_canvas, const Transform2D &p_transform, RendererCanvasRender::Light *p_lights, RendererCanvasRender::Light *p_directional_lights, const Rect2 &p_clip_rect, RSE::CanvasItemTextureFilter p_default_filter, RSE::CanvasItemTextureRepeat p_default_repeat, bool p_snap_2d_transforms_to_pixel, bool p_snap_2d_vertices_to_pixel, uint32_t canvas_cull_mask, RenderingServerTypes::RenderInfo *r_render_info) {
 	sdf_used = false;
 	snapping_2d_transforms_to_pixel = p_snap_2d_transforms_to_pixel;
+#ifdef TOOLS_ENABLED
+	// Editor con escala fraccionaria: origen de cada elemento cae en píxel entero. Sin esto, letras a medio píxel pierden o ganan columna.
+	const Size2 canvas_scale = p_transform.get_scale();
+	snapping_items_to_physical_pixel = p_snap_2d_vertices_to_pixel && !canvas_scale.is_equal_approx(canvas_scale.round()) && Engine::get_singleton()->is_editor_hint();
+#endif
 
 	if (p_canvas->children_order_dirty) {
 		p_canvas->child_items.sort();

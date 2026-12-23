@@ -195,6 +195,16 @@ public:
 	bool disable_scale;
 	bool sdf_used = false;
 	bool snapping_2d_transforms_to_pixel = false;
+	bool snapping_items_to_physical_pixel = false;
+
+	_FORCE_INLINE_ Transform2D _snap_item_transform(const Transform2D &p_transform) const {
+		if (!snapping_items_to_physical_pixel) {
+			return p_transform;
+		}
+		Transform2D snapped = p_transform;
+		snapped.columns[2] = (snapped.columns[2] + Point2(0.5, 0.5)).floor();
+		return snapped;
+	}
 
 	bool debug_redraw = false;
 	double debug_redraw_time = 0;
