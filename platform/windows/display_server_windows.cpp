@@ -1543,6 +1543,31 @@ typedef struct {
 	int dpi;
 } EnumDpiData;
 
+// Contexto "Per Monitor V2": Windows escala también barra de título y bordes en cada monitor.
+static bool per_monitor_v2_enabled = false;
+
+static bool _enable_per_monitor_v2() {
+	typedef BOOL(WINAPI * SetProcessDpiAwarenessContextPtr)(DPI_AWARENESS_CONTEXT p_context);
+	HMODULE user32_lib = GetModuleHandleW(L"user32.dll"); // Función existe desde Windows 10 1703.
+	SetProcessDpiAwarenessContextPtr set_context = user32_lib ? (SetProcessDpiAwarenessContextPtr)(void *)GetProcAddress(user32_lib, "SetProcessDpiAwarenessContext") : nullptr;
+	per_monitor_v2_enabled = set_context && set_context(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+	return per_monitor_v2_enabled;
+}
+
+// Suma marco a zona cliente. Usa grosor de marco del monitor destino.
+static void _adjust_window_rect(RECT *r_rect, DWORD p_style, DWORD p_ex_style) {
+	if (per_monitor_v2_enabled) {
+		typedef BOOL(WINAPI * AdjustWindowRectExForDpiPtr)(LPRECT r_rect, DWORD p_style, BOOL p_menu, DWORD p_ex_style, UINT p_dpi);
+		static AdjustWindowRectExForDpiPtr adjust_for_dpi = (AdjustWindowRectExForDpiPtr)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "AdjustWindowRectExForDpi");
+		UINT x = 0, y = 0;
+		if (adjust_for_dpi && SUCCEEDED(GetDpiForMonitor(MonitorFromRect(r_rect, MONITOR_DEFAULTTONEAREST), MDT_DEFAULT, &x, &y))) {
+			adjust_for_dpi(r_rect, p_style, FALSE, p_ex_style, x);
+			return;
+		}
+	}
+	AdjustWindowRectEx(r_rect, p_style, FALSE, p_ex_style);
+}
+
 static int QueryDpiForMonitor(HMONITOR hmon) {
 	int dpiX = 96, dpiY = 96;
 
@@ -2462,7 +2487,7 @@ void DisplayServerWindows::window_set_position(const Point2i &p_position, Displa
 	const DWORD style = GetWindowLongPtr(wd.hWnd, GWL_STYLE);
 	const DWORD exStyle = GetWindowLongPtr(wd.hWnd, GWL_EXSTYLE);
 
-	AdjustWindowRectEx(&rc, style, false, exStyle);
+	_adjust_window_rect(&rc, style, exStyle);
 	MoveWindow(wd.hWnd, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
 
 	wd.last_pos = p_position;
@@ -7509,7 +7534,7 @@ Error DisplayServerWindows::_create_window(DisplayServerEnums::WindowID p_window
 	WindowRect.bottom += offset.y;
 
 	if (p_mode != DisplayServerEnums::WINDOW_MODE_FULLSCREEN && p_mode != DisplayServerEnums::WINDOW_MODE_EXCLUSIVE_FULLSCREEN) {
-		AdjustWindowRectEx(&WindowRect, dwStyle, FALSE, dwExStyle);
+		_adjust_window_rect(&WindowRect, dwStyle, dwExStyle);
 	}
 
 	DisplayServerEnums::WindowID id = p_window_id;
@@ -8196,7 +8221,9 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 	if (OS::get_singleton()->is_hidpi_allowed()) {
 #ifdef TOOLS_ENABLED
 		// Editor dibuja a píxel real en cada monitor. Con "SYSTEM", Windows estira o encoge imagen en monitores con otra escala.
-		SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
+		if (!_enable_per_monitor_v2()) {
+			SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
+		}
 #else
 		SetProcessDpiAwareness(PROCESS_SYSTEM_DPI_AWARE);
 #endif
