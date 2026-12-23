@@ -3207,6 +3207,70 @@ void DisplayServerWindows::window_move_to_foreground(DisplayServerEnums::WindowI
 	}
 }
 
+void DisplayServerWindows::windows_raise_behind_focused(const Vector<DisplayServerEnums::WindowID> &p_windows) {
+	_THREAD_SAFE_METHOD_
+
+	HWND foreground = GetForegroundWindow();
+	if (!foreground) {
+		return;
+	}
+
+	// Diálogo activo: usa ventana dueña como referencia. Así docks no tapan editor.
+	HWND anchor = GetAncestor(foreground, GA_ROOTOWNER);
+
+	bool anchor_is_own = false;
+	for (const KeyValue<DisplayServerEnums::WindowID, WindowData> &E : windows) {
+		if (E.value.hWnd == anchor) {
+			anchor_is_own = true;
+			break;
+		}
+	}
+	if (!anchor_is_own) {
+		return; // Usuario ya cambió a otro programa.
+	}
+
+	struct RaiseData {
+		HashSet<HWND> candidates;
+		LocalVector<HWND> sorted;
+	} data;
+
+	for (const DisplayServerEnums::WindowID &id : p_windows) {
+		const RBMap<DisplayServerEnums::WindowID, WindowData>::Element *E = windows.find(id);
+		if (!E) {
+			continue;
+		}
+
+		HWND hwnd = E->get().hWnd;
+		if (hwnd == anchor || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+			continue;
+		}
+		if (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) {
+			continue; // Ya está encima de ventanas normales.
+		}
+		data.candidates.insert(hwnd);
+	}
+	if (data.candidates.is_empty()) {
+		return;
+	}
+
+	// EnumWindows recorre de arriba a abajo: conserva orden entre ventanas.
+	EnumWindows([](HWND p_hwnd, LPARAM p_param) -> BOOL {
+		RaiseData *raise_data = (RaiseData *)p_param;
+		if (raise_data->candidates.has(p_hwnd)) {
+			raise_data->sorted.push_back(p_hwnd);
+		}
+		return TRUE;
+	},
+			(LPARAM)&data);
+
+	// Detrás de ventana "siempre visible", ventana normal pasa a ser "siempre visible". HWND_TOP lo evita.
+	HWND insert_after = (GetWindowLongPtr(anchor, GWL_EXSTYLE) & WS_EX_TOPMOST) ? HWND_TOP : anchor;
+	for (HWND hwnd : data.sorted) {
+		SetWindowPos(hwnd, insert_after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		insert_after = hwnd;
+	}
+}
+
 bool DisplayServerWindows::window_is_focused(DisplayServerEnums::WindowID p_window) const {
 	_THREAD_SAFE_METHOD_
 

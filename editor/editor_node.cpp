@@ -1132,6 +1132,9 @@ void EditorNode::_notification(int p_what) {
 			}
 			_scan_external_changes();
 
+			// Trae docks flotantes delante de otros programas. Diferido: Windows aún no terminó de activar ventana.
+			callable_mp(editor_dock_manager, &EditorDockManager::raise_floating_docks).call_deferred();
+
 			GDExtensionManager *gdextension_manager = GDExtensionManager::get_singleton();
 			callable_mp(gdextension_manager, &GDExtensionManager::reload_extensions).call_deferred();
 		} break;

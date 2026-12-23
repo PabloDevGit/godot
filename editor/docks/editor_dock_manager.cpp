@@ -722,6 +722,19 @@ void EditorDockManager::make_dock_floating(EditorDock *p_dock) {
 	}
 }
 
+void EditorDockManager::raise_floating_docks() {
+	Vector<DisplayServerEnums::WindowID> window_ids;
+	for (const WindowWrapper *wrapper : dock_windows) {
+		if (wrapper->get_window_enabled()) {
+			window_ids.push_back(wrapper->get_window()->get_window_id());
+		}
+	}
+
+	if (!window_ids.is_empty()) {
+		DisplayServer::get_singleton()->windows_raise_behind_focused(window_ids);
+	}
+}
+
 void EditorDockManager::_make_dock_visible(EditorDock *p_dock, bool p_grab_focus) {
 	if (p_dock->dock_window) {
 		if (p_grab_focus) {

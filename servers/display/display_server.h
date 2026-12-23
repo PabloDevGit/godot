@@ -460,6 +460,8 @@ public:
 	virtual void window_set_taskbar_progress_value(float p_value, DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) {}
 	virtual void window_set_taskbar_progress_state(DisplayServerEnums::ProgressState p_state, DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) {}
 	virtual void window_move_to_foreground(DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) = 0;
+	// Pone ventanas justo detrás de ventana activa de Godot, sin cambiar foco. Sin efecto si plataforma no lo implementa.
+	virtual void windows_raise_behind_focused(const Vector<DisplayServerEnums::WindowID> &p_windows) {}
 	virtual bool window_is_focused(DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) const = 0;
 
 	virtual DisplayServerEnums::WindowID get_focused_window() const;

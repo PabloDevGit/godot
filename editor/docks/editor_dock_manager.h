@@ -161,6 +161,7 @@ public:
 	void focus_dock(EditorDock *p_dock);
 	void force_focus_dock(EditorDock *p_dock); // Ignore can_switch_dock().
 	void make_dock_floating(EditorDock *p_dock);
+	void raise_floating_docks();
 
 	void set_docks_visible(bool p_show);
 	bool are_docks_visible() const;
