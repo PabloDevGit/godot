@@ -1493,6 +1493,14 @@ void Window::_update_viewport_size() {
 		RenderingServer::get_singleton()->viewport_attach_to_screen(get_viewport_rid(), Rect2i(), DisplayServerEnums::INVALID_WINDOW_ID);
 	}
 
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		// Escala fraccionaria deja letras e iconos entre dos píxeles. Ajusta vértices a píxel.
+		bool fractional_scale = !Math::is_equal_approx(content_scale_factor, Math::round(content_scale_factor));
+		RS::get_singleton()->viewport_set_snap_2d_vertices_to_pixel(get_viewport_rid(), fractional_scale || is_snap_2d_vertices_to_pixel_enabled());
+	}
+#endif
+
 	notification(NOTIFICATION_WM_SIZE_CHANGED);
 
 	if (embedder && !is_xr) {

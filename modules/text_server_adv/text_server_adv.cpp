@@ -30,6 +30,7 @@
 
 #include "text_server_adv.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/error/error_macros.h"
 #include "core/io/file_access.h"
@@ -4288,6 +4289,16 @@ void TextServerAdvanced::_font_draw_glyph(const RID &p_font_rid, const RID &p_ca
 		oversampling_factor = double(oversampling_level) / 64.0;
 	}
 
+	Vector2 pos = p_pos;
+	bool snap_to_physical_pixel = false;
+#if defined(TOOLS_ENABLED) && !defined(GDEXTENSION)
+	// Editor con escala fraccionaria: calcula posición en píxeles finales. Evita letra borrosa y separación irregular.
+	snap_to_physical_pixel = viewport_oversampling && !skip_oversampling && vp_oversampling != 1.0 && Engine::get_singleton()->is_editor_hint();
+	if (snap_to_physical_pixel) {
+		pos *= vp_oversampling;
+	}
+#endif
+
 	Vector2i size;
 	if (skip_oversampling) {
 		size = _get_size(fd, p_size);
@@ -4313,10 +4324,10 @@ void TextServerAdvanced::_font_draw_glyph(const RID &p_font_rid, const RID &p_ca
 		}
 		// Subpixel X-shift, bits 27, 28
 		if ((fd->subpixel_positioning == SUBPIXEL_POSITIONING_ONE_QUARTER) || (fd->subpixel_positioning == SUBPIXEL_POSITIONING_AUTO && size.x <= SUBPIXEL_POSITIONING_ONE_QUARTER_MAX_SIZE * 64)) {
-			int xshift = (int)(Math::floor(4 * (p_pos.x + 0.125)) - 4 * Math::floor(p_pos.x + 0.125));
+			int xshift = (int)(Math::floor(4 * (pos.x + 0.125)) - 4 * Math::floor(pos.x + 0.125));
 			index = index | (xshift << 27);
 		} else if ((fd->subpixel_positioning == SUBPIXEL_POSITIONING_ONE_HALF) || (fd->subpixel_positioning == SUBPIXEL_POSITIONING_AUTO && size.x <= SUBPIXEL_POSITIONING_ONE_HALF_MAX_SIZE * 64)) {
-			int xshift = (int)(Math::floor(2 * (p_pos.x + 0.25)) - 2 * Math::floor(p_pos.x + 0.25));
+			int xshift = (int)(Math::floor(2 * (pos.x + 0.25)) - 2 * Math::floor(pos.x + 0.25));
 			index = index | (xshift << 27);
 		}
 	}
@@ -4361,14 +4372,18 @@ void TextServerAdvanced::_font_draw_glyph(const RID &p_font_rid, const RID &p_ca
 				Size2 csize = fgl.rect.size * (double)p_size / (double)fd->msdf_source_size;
 				ffsd->textures[fgl.texture_idx].texture->draw_msdf_rect_region(p_canvas, Rect2(cpos, csize), fgl.uv_rect, modulate, 0, fd->msdf_range, (double)p_size / (double)fd->msdf_source_size);
 			} else {
-				Point2 cpos = p_pos;
+				Point2 cpos = pos;
 				double scale = _font_get_scale(p_font_rid, p_size) / oversampling_factor;
 				if ((fd->subpixel_positioning == SUBPIXEL_POSITIONING_ONE_QUARTER) || (fd->subpixel_positioning == SUBPIXEL_POSITIONING_AUTO && size.x <= SUBPIXEL_POSITIONING_ONE_QUARTER_MAX_SIZE * 64)) {
 					cpos.x = cpos.x + 0.125;
 				} else if ((fd->subpixel_positioning == SUBPIXEL_POSITIONING_ONE_HALF) || (fd->subpixel_positioning == SUBPIXEL_POSITIONING_AUTO && size.x <= SUBPIXEL_POSITIONING_ONE_HALF_MAX_SIZE * 64)) {
 					cpos.x = cpos.x + 0.25;
 				}
-				if (scale == 1.0) {
+				if (snap_to_physical_pixel) {
+					cpos.y = Math::round(cpos.y);
+					cpos.x = Math::floor(cpos.x);
+					cpos /= vp_oversampling;
+				} else if (scale == 1.0) {
 					cpos.y = Math::floor(cpos.y);
 					cpos.x = Math::floor(cpos.x);
 				}
